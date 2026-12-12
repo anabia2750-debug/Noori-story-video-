@@ -1,0 +1,81 @@
+
+name: Render Noori Story Video
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract and Verify ZIP
+        run: |
+          set -e
+          test -f noori-story-video.zip
+
+          mkdir -p noori-story
+          unzip -o noori-story-video.zip -d noori-story
+
+          test -f noori-story/package.json
+          test -f noori-story/src/index.ts
+          test -f noori-story/src/Root.tsx
+          test -f noori-story/src/Video.tsx
+          test -f noori-story/public/voice.mp3
+          test -f noori-story/public/fonts/HindSiliguri-Bold.ttf
+
+          echo "Project files verified"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Node Dependencies
+        working-directory: noori-story
+        run: npm install --no-audit --no-fund
+
+      - name: Verify Remotion Composition
+        working-directory: noori-story
+        run: npx remotion compositions src/index.ts
+
+      - name: Install Remotion Browser
+        working-directory: noori-story
+        run: npx remotion browser ensure
+
+      - name: Create Output Folder
+        working-directory: noori-story
+        run: mkdir -p out
+
+      - name: Render Full HD Video
+        working-directory: noori-story
+        run: npm run render -- --concurrency=2 --crf=18
+
+      - name: Verify MP4
+        working-directory: noori-story
+        run: |
+          set -e
+          test -s out/noori-story.mp4
+          ls -lh out/noori-story.mp4
+          echo "NOORI STORY RENDER SUCCESSFUL"
+
+      - name: Upload Final Video
+        uses: actions/upload-artifact@v4
+        with:
+          name: Noori-Story-Full-HD
+          path: noori-story/out/noori-story.mp4
+          if-no-files-found: error
+          retention-days: 7
+          
